@@ -38,6 +38,9 @@ export default function InfoPanel({ selected, onClose }: InfoPanelProps) {
         </div>
         <Row label="Indicativo" value={naOr(a.callsign)} />
         <Row label="Pais de origen" value={naOr(a.originCountry)} />
+        {/* OpenSky (capa gratuita) no reporta aeropuerto de origen/destino */}
+        <Row label="Aeropuerto de origen" value="N/D" />
+        <Row label="Aeropuerto de destino" value="N/D" />
         <Row label="Altitud barometrica" value={formatAltitude(a.baroAltitude)} />
         <Row label="Altitud geometrica" value={formatAltitude(a.geoAltitude)} />
         <Row label="Velocidad" value={formatSpeedFromMs(a.velocity)} />
@@ -64,6 +67,8 @@ export default function InfoPanel({ selected, onClose }: InfoPanelProps) {
       <Row label="Tipo" value={naOr(v.typeLabel)} />
       <Row label="Velocidad" value={formatSpeedKnots(v.speed)} />
       <Row label="Rumbo" value={formatHeading(v.heading)} />
+      {/* AIS no transmite el puerto de origen, solo el destino declarado */}
+      <Row label="Puerto de origen" value="N/D" />
       <Row label="Destino declarado" value={naOr(v.destination)} />
       <Row label="MMSI" value={naOr(v.mmsi)} />
       <Row label="Ultimo reporte" value={formatTimeAgo(v.lastUpdate)} />

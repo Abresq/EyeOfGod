@@ -9,6 +9,12 @@ import type { Aircraft, Vessel, SelectedEntity } from '../../types';
 
 const GLOBE_RADIUS = 2;
 
+// Tamano de punto (px) segun distancia de camara: mientras mas cerca
+// (zoom in), mas chicos los puntos - para poder distinguir aeronaves/
+// buques muy juntos en vez de que se fundan en un solo blob.
+const AIRCRAFT_SIZE_RANGE: [number, number] = [3, 8];
+const SHIP_SIZE_RANGE: [number, number] = [2.5, 6.5];
+
 interface GlobeProps {
   aircraft: Aircraft[];
   vessels: Vessel[];
@@ -94,6 +100,7 @@ export default function Globe({ aircraft, vessels, showFlights, showShips, selec
       trailAngularDistance: 0.01,
       getPosition: (a) => ({ lat: a.latitude, lon: a.longitude }),
       getHeading: (a) => a.trueTrack,
+      getId: (a) => a.icao24,
     });
     scene.add(flightsLayer.group);
 
@@ -104,6 +111,7 @@ export default function Globe({ aircraft, vessels, showFlights, showShips, selec
       trailAngularDistance: 0.004,
       getPosition: (s) => ({ lat: s.latitude, lon: s.longitude }),
       getHeading: (s) => s.heading,
+      getId: (s) => s.mmsi,
     });
     scene.add(shipsLayer.group);
 
@@ -132,6 +140,19 @@ export default function Globe({ aircraft, vessels, showFlights, showShips, selec
       showShips: true,
     };
     sceneRef.current = refs;
+
+    function updateDynamicPointSizes() {
+      const distance = camera.position.distanceTo(controls.target);
+      const t = THREE.MathUtils.clamp(
+        (distance - controls.minDistance) / (controls.maxDistance - controls.minDistance),
+        0,
+        1
+      );
+      flightsLayer.setPointSize(THREE.MathUtils.lerp(AIRCRAFT_SIZE_RANGE[0], AIRCRAFT_SIZE_RANGE[1], t));
+      shipsLayer.setPointSize(THREE.MathUtils.lerp(SHIP_SIZE_RANGE[0], SHIP_SIZE_RANGE[1], t));
+    }
+    updateDynamicPointSizes();
+    controls.addEventListener('change', updateDynamicPointSizes);
 
     function animate() {
       refs.animationId = requestAnimationFrame(animate);
@@ -201,6 +222,7 @@ export default function Globe({ aircraft, vessels, showFlights, showShips, selec
       resizeObserver.disconnect();
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
+      controls.removeEventListener('change', updateDynamicPointSizes);
       controls.dispose();
       flightsLayer.dispose();
       shipsLayer.dispose();
@@ -235,7 +257,7 @@ export default function Globe({ aircraft, vessels, showFlights, showShips, selec
     refs.shipsLayer.setVisible(showShips);
   }, [showShips]);
 
-  // ---- marcador de seleccion + vector de rumbo ----
+  // ---- marcador de seleccion + vector de rumbo + enfasis visual ----
   useEffect(() => {
     const refs = sceneRef.current;
     if (!refs) return;
@@ -245,6 +267,11 @@ export default function Globe({ aircraft, vessels, showFlights, showShips, selec
       refs.selectionGroup.remove(child);
       if ((child as THREE.Mesh).geometry) (child as THREE.Mesh).geometry.dispose();
     }
+
+    const aircraftId = selected?.type === 'aircraft' ? selected.data.icao24 : null;
+    const vesselId = selected?.type === 'vessel' ? selected.data.mmsi : null;
+    refs.flightsLayer.setEmphasis(!!selected, aircraftId);
+    refs.shipsLayer.setEmphasis(!!selected, vesselId);
 
     if (!selected) return;
 
